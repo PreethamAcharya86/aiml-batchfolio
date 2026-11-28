@@ -1,12 +1,10 @@
+import type { Metadata } from "next";
 import ProfileEditor from "../ProfileEditor";
 
+export const metadata: Metadata = {
+  title: "Edit profile",
+};
+
 export default function ProfilePage() {
-  return (
-    <div className="dark-theme">
-      <div className="glow-orb orb-1" />
-      <div className="glow-orb orb-2" />
-      <div className="glow-orb orb-3" />
-      <ProfileEditor />
-    </div>
-  );
+  return <ProfileEditor />;
 }

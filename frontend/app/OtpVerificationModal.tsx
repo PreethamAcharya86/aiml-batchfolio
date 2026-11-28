@@ -1,90 +1,67 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import Dialog from "./components/Dialog";
+import { AlertIcon, LockIcon } from "./components/icons";
 import { ApiService, setOtpVerified } from "./lib/api.js";
 
-type OtpModalProps = {
-  isOpen: boolean;
-  onClose: () => void;
-  onSuccess: () => void;
-};
-
-export default function OtpVerificationModal({
-  isOpen,
-  onClose,
-  onSuccess,
-}: OtpModalProps) {
+/** Sends, resends and verifies the profile-editing OTP. Shared by the modal and the /profile gate. */
+export function useOtpFlow(active: boolean, onVerified: () => void) {
   const [otp, setOtp] = useState("");
   const [maskedEmail, setMaskedEmail] = useState("");
   const [isSending, setIsSending] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [resendCooldown, setResendCooldown] = useState(0);
+  const [cooldown, setCooldown] = useState(0);
 
-  // Check/send OTP automatically when modal opens
-  useEffect(() => {
-    if (!isOpen) {
-      setError("");
-      return;
-    }
-
-    void sendCode(false);
-  }, [isOpen]);
-
-  // Cooldown countdown timer
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = setInterval(() => {
-      setResendCooldown((prev) => prev - 1);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [resendCooldown]);
-
-  // Close on Escape key
-  useEffect(() => {
-    if (!isOpen) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
-
-  async function sendCode(isResend: boolean = false) {
+  const sendCode = useCallback(async (isResend: boolean) => {
     setIsSending(true);
     setError("");
-
     try {
       const result = await ApiService.sendOtp(isResend);
-      setMaskedEmail(result.masked_email || "your registered email");
+      const email = result.masked_email || "your registered email";
+      setMaskedEmail(email);
       if (result.already_sent) {
-        setNotice(`Verification code was already sent to ${result.masked_email || "your email"}. Check your inbox or enter it below.`);
+        setNotice(`A code was already sent to ${email}. Check your inbox, or request a new one.`);
       } else {
-        setNotice(`Verification code sent to ${result.masked_email || "your email"}`);
-        setResendCooldown(30);
+        setNotice(`Code sent to ${email}.`);
+        setCooldown(30);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to send verification code.");
     } finally {
       setIsSending(false);
     }
-  }
+  }, []);
 
-  async function handleVerify(e: FormEvent) {
-    e.preventDefault();
+  useEffect(() => {
+    if (!active) {
+      setError("");
+      setOtp("");
+      return;
+    }
+    void sendCode(false);
+  }, [active, sendCode]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => setCooldown((value) => value - 1), 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
+
+  async function verify(event: FormEvent) {
+    event.preventDefault();
     if (!otp.trim()) {
       setError("Please enter the 6-digit verification code.");
       return;
     }
-
     setIsVerifying(true);
     setError("");
-
     try {
       await ApiService.verifyOtp(otp.trim());
       setOtpVerified(true);
-      onSuccess();
+      onVerified();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Invalid or expired code.");
     } finally {
@@ -92,141 +69,90 @@ export default function OtpVerificationModal({
     }
   }
 
-  if (!isOpen) return null;
+  return { otp, setOtp, maskedEmail, isSending, isVerifying, error, notice, cooldown, sendCode, verify };
+}
 
+export function OtpForm({
+  flow,
+  submitLabel,
+  footer,
+}: {
+  flow: ReturnType<typeof useOtpFlow>;
+  submitLabel: string;
+  footer?: React.ReactNode;
+}) {
+  const { otp, setOtp, isSending, isVerifying, error, notice, cooldown, sendCode, verify } = flow;
   return (
-    <div
-      className="modal-backdrop active"
-      style={{ zIndex: 3500 }}
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
-    >
-      <div
-        className="modal-dialog modal-auth"
-        style={{ maxWidth: "460px", padding: "2.25rem 2rem" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          className="modal-close-btn"
-          type="button"
-          onClick={onClose}
-          aria-label="Close verification dialog"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-
-        <div className="auth-header" style={{ marginBottom: "1.75rem" }}>
-          <div className="auth-logo-badge" style={{ background: "rgba(0, 99, 142, 0.18)", borderColor: "rgba(140, 185, 204, 0.3)" }}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="var(--light-azure, #BFD8E3)" strokeWidth="2" width="28" height="28">
-              <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </div>
-          <h2 className="auth-title" style={{ fontSize: "1.5rem" }}>
-            Security Verification
-          </h2>
-          <p className="auth-subtitle" style={{ fontSize: "0.88rem", marginTop: "0.35rem" }}>
-            Enter the 6-digit code sent to{" "}
-            <strong style={{ color: "#BFD8E3" }}>{maskedEmail || "your email"}</strong> to access profile editing.
-          </p>
+    <form onSubmit={verify} className="stack">
+      {notice && !error && (
+        <div className="alert alert-info" role="status">
+          <span>{notice}</span>
         </div>
-
-        {notice && !error && (
-          <div
-            style={{
-              padding: "0.6rem 0.85rem",
-              background: "rgba(16, 185, 129, 0.12)",
-              border: "1px solid rgba(16, 185, 129, 0.3)",
-              borderRadius: "8px",
-              color: "#34d399",
-              fontSize: "0.82rem",
-              marginBottom: "1.25rem",
-              textAlign: "center",
-            }}
-          >
-            {notice}
-          </div>
-        )}
-
-        <form onSubmit={handleVerify} className="auth-form">
-          <div className="form-group">
-            <label htmlFor="otp-input" style={{ textAlign: "center", display: "block" }}>
-              One-Time Password (OTP)
-            </label>
-            <input
-              id="otp-input"
-              type="text"
-              inputMode="numeric"
-              maxLength={6}
-              autoComplete="one-time-code"
-              placeholder="••••••"
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-              style={{
-                fontFamily: "monospace",
-                fontSize: "1.8rem",
-                letterSpacing: "0.45em",
-                textAlign: "center",
-                padding: "0.75rem 0.5rem",
-                borderRadius: "10px",
-                border: "1px solid rgba(140, 185, 204, 0.35)",
-                background: "rgba(20, 20, 20, 0.85)",
-                color: "#FFFFFF",
-                width: "100%",
-              }}
-              autoFocus
-            />
-          </div>
-
-          {error && (
-            <div className="login-error" role="alert">
-              <svg className="login-error-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-              <span className="login-error-text">{error}</span>
-            </div>
-          )}
-
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", marginTop: "1.25rem" }}>
-            <button
-              className="btn btn-primary"
-              type="submit"
-              disabled={isVerifying || otp.length < 6}
-              style={{ width: "100%", padding: "0.75rem", justifyContent: "center" }}
-            >
-              {isVerifying ? "Verifying..." : "Verify & Edit Profile"}
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={() => void sendCode(true)}
-              disabled={isSending || resendCooldown > 0}
-              style={{
-                width: "100%",
-                padding: "0.55rem",
-                justifyContent: "center",
-                fontSize: "0.82rem",
-                border: "1px solid rgba(255, 255, 255, 0.12)",
-                color: "var(--text-muted)",
-              }}
-            >
-              {isSending
-                ? "Sending code..."
-                : resendCooldown > 0
-                ? `Resend code in ${resendCooldown}s`
-                : "Resend verification code"}
-            </button>
-          </div>
-        </form>
+      )}
+      <div className="field">
+        <label htmlFor="otp-input">Verification code</label>
+        <input
+          id="otp-input"
+          className="input input-otp"
+          type="text"
+          inputMode="numeric"
+          maxLength={6}
+          autoComplete="one-time-code"
+          placeholder="000000"
+          value={otp}
+          onChange={(event) => setOtp(event.target.value.replace(/\D/g, ""))}
+          autoFocus
+        />
       </div>
-    </div>
+
+      {error && (
+        <div className="alert alert-error" role="alert">
+          <AlertIcon />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div className="stack-sm">
+        <button className="btn btn-primary btn-lg btn-block" type="submit" disabled={isVerifying || otp.length < 6}>
+          {isVerifying ? "Verifying…" : submitLabel}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-block"
+          onClick={() => void sendCode(true)}
+          disabled={isSending || cooldown > 0}
+        >
+          {isSending ? "Sending code…" : cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
+        </button>
+        {footer}
+      </div>
+    </form>
   );
 }
 
+type OtpModalProps = {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: () => void;
+};
+
+export default function OtpVerificationModal({ isOpen, onClose, onSuccess }: OtpModalProps) {
+  const flow = useOtpFlow(isOpen, onSuccess);
+
+  return (
+    <Dialog open={isOpen} onClose={onClose} labelledBy="otp-title">
+      <div className="dialog-body">
+        <div className="dialog-head">
+          <div className="dialog-icon">
+            <LockIcon />
+          </div>
+          <h2 id="otp-title">Verify it&apos;s you</h2>
+          <p>
+            Enter the 6-digit code sent to <strong>{flow.maskedEmail || "your email"}</strong> to edit your profile.
+          </p>
+        </div>
+        <OtpForm flow={flow} submitLabel="Verify and continue" />
+      </div>
+    </Dialog>
+  );
+}

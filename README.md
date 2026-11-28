@@ -175,15 +175,17 @@ aiml-batchfolio/
 │
 ├── frontend/
 │   ├── app/
-│   │   ├── globals.css      # Global styles and Tailwind directives
-│   │   ├── layout.tsx       # Root layout & page metadata
-│   │   ├── page.tsx         # Home directory & student cards
-│   │   ├── LoginModal.tsx   # Student login modal (USN + DOB)
-│   │   ├── OtpVerificationModal.tsx # OTP verification popup
-│   │   ├── ProfileEditor.tsx# Profile editing modal
-│   │   ├── lib/             # API client, session helpers & data utils
-│   │   ├── profile/         # Dedicated student profile view
-│   │   └── resumes/         # Batch resume gallery & PDF previewer
+│   │   ├── globals.css      # Design system: tokens (light/dark), components, pages
+│   │   ├── layout.tsx       # Root layout: fonts, theme bootstrap, nav, footer, auth
+│   │   ├── page.tsx         # Home: hero, stats, featured students, contributors
+│   │   ├── students/        # Directory (search + filters) and /students/[usn] profiles
+│   │   ├── resumes/         # Resume vault with in-browser PDF preview
+│   │   ├── profile/         # OTP-protected profile editor route
+│   │   ├── ProfileEditor.tsx# Profile editing (photo crop, skills, links, resume)
+│   │   ├── LoginModal.tsx   # Student login dialog (USN + DOB)
+│   │   ├── OtpVerificationModal.tsx # OTP dialog and shared OTP flow
+│   │   ├── components/      # Nav, footer, auth context, dialog, avatar, cards, icons
+│   │   └── lib/             # API client, types, formatting helpers, data hooks
 │   ├── package.json         # Frontend dependencies & scripts
 │   └── .env.example         # Template for frontend environment variables
 │

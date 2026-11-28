@@ -1,0 +1,48 @@
+/*
+ * Tailwind v4, scoped on purpose: the site is styled by globals.css, and Tailwind
+ * utilities are generated only for the components listed with @source below.
+ * No preflight is loaded, so it cannot restyle the rest of the site.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "./components/TeamLanyardRail.tsx";
+@source "../components/ui";
+
+/* The site toggles themes with data-theme on <html>, not the OS media query. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* shadcn-style names the component expects, mapped onto the site's tokens. */
+@theme static {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-muted: var(--bg-subtle);
+  --color-muted-foreground: var(--text-3);
+  --color-border: var(--border);
+  --color-ring: var(--accent);
+  /* components/ui uses Tailwind's zinc scale; point it at the site's ink colours. */
+  --color-zinc-50: var(--text);
+  --color-zinc-500: var(--text-3);
+  --color-zinc-900: var(--text);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+/* Minimal reset for the component only (stands in for Tailwind's preflight). */
+@layer base {
+  [data-slot="team-lanyard-rail"] :where(*, ::before, ::after) {
+    border: 0 solid;
+  }
+
+  [data-slot="team-lanyard-rail"] :where(button) {
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+}

@@ -1,33 +1,51 @@
-import type { Metadata } from "next";
-import "../src/style.css";
+import type { Metadata, Viewport } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "./tailwind.css";
 import "./globals.css";
-import "./theme.css";
+import AuthProvider from "./components/AuthProvider";
+import CardTilt from "./components/CardTilt";
+import ScrollRail from "./components/ScrollRail";
+import SiteNav from "./components/SiteNav";
+import SiteFooter from "./components/SiteFooter";
+import { themeInitScript } from "./components/ThemeToggle";
+
+const geistSans = Geist({ subsets: ["latin"], variable: "--font-geist-sans", display: "swap" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "AIML Batchfolio | 2024-2028 Batch Portal",
-  description:
-    "A unified platform showcasing student profiles, skills, projects and achievements of the AIML 2024-2028 Batch.",
-  icons: {
-    icon: "/assets/web_icon.ico",
+  title: {
+    default: "AIML Batchfolio · Class of 2024–2028",
+    template: "%s · AIML Batchfolio",
   },
+  description:
+    "The people, projects, skills and resumes of the AI & Machine Learning department at MITE, Class of 2024–2028.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0a1a27" },
+    { media: "(prefers-color-scheme: light)", color: "#e6eef0" },
+  ],
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <a href="#main" className="skip-link">Skip to content</a>
+        <AuthProvider>
+          <SiteNav />
+          <main id="main" className="page">
+            {children}
+          </main>
+          <SiteFooter />
+          <CardTilt />
+          <ScrollRail />
+        </AuthProvider>
+      </body>
     </html>
   );
 }

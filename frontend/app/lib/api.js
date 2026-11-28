@@ -59,8 +59,8 @@ async function apiFetch(path, options = {}, retries = 2) {
 }
 
 // ── Student Data Cache (Memory + sessionStorage) ───────────────────────────
-const STUDENTS_CACHE_KEY = 'batchfolio_students_cache';
-const STUDENTS_CACHE_TIME_KEY = 'batchfolio_students_cache_time';
+const STUDENTS_CACHE_KEY = 'batchfolio_students_cache_v2';
+const STUDENTS_CACHE_TIME_KEY = 'batchfolio_students_cache_time_v2';
 const STUDENTS_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache
 
 let memoryStudentsCache = null;
@@ -223,33 +223,28 @@ export function getLoggedInUser() {
   }
 }
 
-// ── Normalize a backend student row → frontend shape ─────────────────────────
+// ── Normalize a backend student row → frontend shape (see app/lib/types.ts) ──
+// Phone number and DOB are intentionally not carried into the public shape.
 function normalizeStudent(row) {
-  const avatarFallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(row.name)}&background=00638E&color=FFFFFF&size=200`;
-
   return {
-    id:       row.id,
-    usn:      row.usn,
-    fullName: row.name,
-    email:    row.email,
-    branch:   row.dept || 'AIML',
-    batch:    '2024-2028',
-    avatar:   row.profile_picture_url || avatarFallback,
-    role:     `${row.dept || 'Student'} Student`,
-    category: row.dept === 'AIML' ? 'AI/ML' : row.dept,
-    skills:   Array.isArray(row.skills) ? row.skills : [],
-    bio:      row.bio?.trim() || '',
-    projects: [],
+    id:        row.id,
+    usn:       row.usn,
+    fullName:  (row.name || '').trim(),
+    email:     row.email || null,
+    branch:    row.dept || 'AIML',
+    batch:     '2024-2028',
+    photo:     row.profile_picture_url || null,
+    skills:    Array.isArray(row.skills) ? row.skills.filter(Boolean) : [],
+    bio:       row.bio?.trim() || '',
     social: {
       github:    row.github_url    || null,
       linkedin:  row.linkedin_url  || null,
       instagram: row.instagram_url || null,
-      email:     row.email,
+      email:     row.email || null,
       portfolio: row.portfolio_website_url || null,
     },
     resumeUrl: row.resume_url || null,
-    phone:     row.phone_no   || null,
-    dob:       row.dob        || null,
+    updatedAt: row.updated_at || null,
   };
 }
 
